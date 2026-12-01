@@ -1,7 +1,7 @@
-# Exports the layers of public/images/vtuber/vtuber.psd as half-size, cropped
+# Exports the layers of originals/vtuber.psd as half-size, cropped
 # .webp parts plus parts.json (positions), for the 2D Living Portrait puppet.
 # Needs Python 3 with psd-tools:  pip install psd-tools
-# Usage:  python3 scripts/export-vtuber-parts.py public/images/vtuber/vtuber.psd public/images/vtuber/parts
+# Usage:  python3 scripts/export-vtuber-parts.py originals/vtuber.psd public/images/vtuber/parts
 # Layer names in the PSD are generic, so parts are matched by their position
 # in the layer tree (NAMES below). Moving/adding layers means updating NAMES.
 import sys, json, os, warnings
