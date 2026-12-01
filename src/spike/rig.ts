@@ -1,5 +1,6 @@
 // Pure maths for the 2D puppet rig: how far each spot on the face slides when
 // the head turns or nods, and how hair lags and swings. No canvas code here.
+import type { PoseUpdate } from "../tracker/types";
 
 /** The face as an ellipse in artwork pixels: centre and half-width / half-height. */
 export interface HeadShape {
@@ -48,6 +49,18 @@ export function hairWeight(y: number, rootY: number, tipY: number, power = 1.4):
   if (t <= 0) return 0;
   if (t >= 1) return 1;
   return t ** power;
+}
+
+/** Turn, nod and tilt in the drawing's terms, from the tracker's pose. */
+export function poseToView(pose: PoseUpdate): { yaw: number; pitch: number; roll: number } {
+  return {
+    yaw: pose.neckEuler.y + pose.headEuler.y,
+    // The tracker's pose follows the 3D avatar's bones, where looking down is
+    // negative. In the drawing, positive pitch moves the face down, so flip it.
+    pitch: -(pose.neckEuler.x + pose.headEuler.x),
+    // Canvas rotation runs clockwise; the pose's roll runs counter-clockwise.
+    roll: -(pose.neckEuler.z + pose.headEuler.z),
+  };
 }
 
 export type MouthShape = "closed" | "e" | "t" | "l" | "o" | "f" | "m";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { surfaceHeight, faceOffset, hairWeight, stepSpring, chooseMouth, eyeClosedness, type HeadShape } from "./rig";
+import { surfaceHeight, faceOffset, hairWeight, stepSpring, chooseMouth, eyeClosedness, poseToView, type HeadShape } from "./rig";
+import { createMappingState, mapFaceToPose } from "../tracker/mapping";
 
 describe("chooseMouth", () => {
   it("rests on the closed mouth when nothing is moving", () => {
@@ -19,6 +20,32 @@ describe("chooseMouth", () => {
   });
   it("prefers the open shapes when the jaw is clearly open", () => {
     expect(chooseMouth({ press: 0.6, aa: 0.6 })).toBe("l");
+  });
+});
+
+describe("poseToView", () => {
+  it("makes the puppet look down when the person looks down at the camera", () => {
+    // MediaPipe reports a chin-down nod as a positive rotation about X.
+    const c = Math.cos(0.3), s = Math.sin(0.3);
+    const lookingDown = [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1];
+    let state = createMappingState();
+    let view = poseToView(mapFaceToPose({ blendshapes: {}, headMatrix: lookingDown, faceConfidence: 1 }, state).pose);
+    for (let i = 0; i < 60; i++) {
+      const r = mapFaceToPose({ blendshapes: {}, headMatrix: lookingDown, faceConfidence: 1 }, state);
+      state = r.state;
+      view = poseToView(r.pose);
+    }
+    // Positive pitch moves the face down in the drawing.
+    expect(view.pitch).toBeGreaterThan(0.2);
+  });
+
+  it("makes a negative Nod slider look down, matching the tracker", () => {
+    const view = poseToView({
+      neckEuler: { x: 0, y: 0, z: 0 },
+      headEuler: { x: -0.3, y: 0, z: 0 },
+      expressionWeights: {},
+    });
+    expect(view.pitch).toBeCloseTo(0.3);
   });
 });
 

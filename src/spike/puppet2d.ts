@@ -8,6 +8,7 @@ import {
   eyeClosedness,
   faceOffset,
   hairWeight,
+  poseToView,
   stepSpring,
   type HeadShape,
   type MouthShape,
@@ -338,10 +339,7 @@ export function createPuppet(): Puppet {
     },
 
     applyPose(pose) {
-      yaw = pose.neckEuler.y + pose.headEuler.y;
-      pitch = pose.neckEuler.x + pose.headEuler.x;
-      // Canvas rotation runs clockwise; the pose's roll runs counter-clockwise.
-      roll = -(pose.neckEuler.z + pose.headEuler.z);
+      ({ yaw, pitch, roll } = poseToView(pose));
       w = pose.expressionWeights;
     },
 

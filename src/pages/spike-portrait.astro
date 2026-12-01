@@ -196,8 +196,9 @@ const sliders = [
           const p = r.pose;
           const deg = (n: number) => Math.round((n * 180) / Math.PI);
           readout.hidden = false;
+          // Same numbers and signs as the sliders: negative nod = looking down.
           readout.textContent = raw.faceConfidence
-            ? `turn ${deg(p.neckEuler.y + p.headEuler.y)}°  ·  nod ${deg(p.neckEuler.x + p.headEuler.x)}° (+ = looking down)  ·  tilt ${deg(p.neckEuler.z + p.headEuler.z)}°  ·  mouth ${(p.expressionWeights.aa ?? 0).toFixed(2)}`
+            ? `turn ${deg(p.neckEuler.y + p.headEuler.y)}°  ·  nod ${deg(p.neckEuler.x + p.headEuler.x)}° (− = looking down)  ·  tilt ${deg(p.neckEuler.z + p.headEuler.z)}°  ·  mouth ${(p.expressionWeights.aa ?? 0).toFixed(2)}`
             : 'no face found';
         }
       } else if (mode === 'demo') {
