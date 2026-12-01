@@ -11,16 +11,19 @@ psd = PSDImage.open(sys.argv[1]); out = sys.argv[2]; os.makedirs(out, exist_ok=T
 SCALE = 0.5
 # path -> (name, unfinished?)
 NAMES = {
- "1.0":"halo","2.0":"hair-back","3.0":"sleeve-back-r","3.1":"sleeve-back-l",
- "4.0":"sleeve-puff-r","4.1":"sleeve-puff-l","5":"torso","6":"tassels","7":"head",
- "8.0":"eye-white-l","8.1":"eye-white-r","9.0.0":"iris-l","9.0.1":"iris-r",
- "9.1.0":"highlight-l","9.1.1":"highlight-r","9.2.0.0":"eyelid-l","9.2.0.1":"eyelid-r",
- "9.2.1":"mouth-inside","9.2.2":"teeth-top","9.2.3":"teeth-bottom","9.2.4":"lip-lower",
- "9.2.5":"lip-upper","9.2.6":"nose","9.2.7.0":"lash-lower-l","9.2.7.1":"lash-lower-r",
- "9.2.8.0":"brow-l","9.2.8.1":"brow-r","10.0":"crown","11.0":"lash-upper-l","11.1":"lash-upper-r",
- "12":"hair-curl","13.1":"earrings","14":"hair-front",
+ "1.0":"halo","2.0":"hair-back","3":"sleeve-l","4":"sleeve-r","5":"torso","6":"head",
+ "7.0":"eye-white-l","7.1":"eye-white-r","8.0.0":"iris-l","8.0.1":"iris-r",
+ "8.1.0":"highlight-l","8.1.1":"highlight-r",
+ "8.2.0.0":"eyelid-l","8.2.0.1":"eyelid-r","8.2.1.0":"eyelid-closed-l","8.2.1.1":"eyelid-closed-r",
+ "8.2.2.0":"lash-lower-closed-l","8.2.2.1":"lash-lower-closed-r","8.2.3.0":"lash-lower-l","8.2.3.1":"lash-lower-r",
+ # 8.2.4 / 8.2.5 are hidden mouth-inside sketches; each mouth shape below is complete on its own.
+ "8.2.6":"mouth-f","8.2.7":"mouth-l","8.2.8":"mouth-t","8.2.9":"mouth-m","8.2.10":"mouth-o",
+ "8.2.11":"mouth-e","8.2.13":"mouth-closed",
+ "8.2.14":"nose","8.2.15.0":"brow-l","8.2.15.1":"brow-r","9.0":"crown",
+ "10.0":"lash-upper-l","10.1":"lash-upper-r","11.0":"lash-closed-l","11.1":"lash-closed-r",
+ "12":"hair-curl","13":"hair-sidecurls","14":"hair-front",
 }
-UNFINISHED = {"sleeve-back-r","sleeve-back-l","sleeve-puff-r","sleeve-puff-l","tassels","hair-curl","earrings"}
+UNFINISHED = set()  # every part is finished as of the Dec 1 file
 parts = []
 def walk(layers, path):
     for i, l in enumerate(layers):

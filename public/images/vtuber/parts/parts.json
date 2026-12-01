@@ -19,52 +19,28 @@
    "unfinished": false
   },
   {
-   "name": "sleeve-back-r",
-   "x": 1010,
-   "y": 1368,
-   "w": 257,
-   "h": 632,
-   "unfinished": true
-  },
-  {
-   "name": "sleeve-back-l",
-   "x": 233,
-   "y": 1368,
-   "w": 257,
-   "h": 632,
-   "unfinished": true
-  },
-  {
-   "name": "sleeve-puff-r",
-   "x": 1014,
-   "y": 1419,
-   "w": 390,
-   "h": 581,
-   "unfinished": true
-  },
-  {
-   "name": "sleeve-puff-l",
+   "name": "sleeve-l",
    "x": 98,
    "y": 1417,
    "w": 388,
    "h": 583,
-   "unfinished": true
-  },
-  {
-   "name": "torso",
-   "x": 278,
-   "y": 998,
-   "w": 1102,
-   "h": 1002,
    "unfinished": false
   },
   {
-   "name": "tassels",
-   "x": 666,
-   "y": 1760,
-   "w": 182,
-   "h": 127,
-   "unfinished": true
+   "name": "sleeve-r",
+   "x": 1014,
+   "y": 1418,
+   "w": 390,
+   "h": 582,
+   "unfinished": false
+  },
+  {
+   "name": "torso",
+   "x": 286,
+   "y": 1004,
+   "w": 930,
+   "h": 996,
+   "unfinished": false
   },
   {
    "name": "head",
@@ -139,51 +115,35 @@
    "unfinished": false
   },
   {
-   "name": "mouth-inside",
-   "x": 694,
-   "y": 1132,
-   "w": 111,
-   "h": 58,
+   "name": "eyelid-closed-l",
+   "x": 588,
+   "y": 942,
+   "w": 142,
+   "h": 141,
    "unfinished": false
   },
   {
-   "name": "teeth-top",
-   "x": 696,
-   "y": 1134,
-   "w": 108,
-   "h": 35,
+   "name": "eyelid-closed-r",
+   "x": 770,
+   "y": 942,
+   "w": 142,
+   "h": 142,
    "unfinished": false
   },
   {
-   "name": "teeth-bottom",
-   "x": 708,
-   "y": 1168,
-   "w": 84,
-   "h": 20,
-   "unfinished": false
-  },
-  {
-   "name": "lip-lower",
-   "x": 688,
-   "y": 1151,
-   "w": 126,
-   "h": 65,
-   "unfinished": false
-  },
-  {
-   "name": "lip-upper",
-   "x": 690,
-   "y": 1105,
-   "w": 137,
+   "name": "lash-lower-closed-l",
+   "x": 596,
+   "y": 1006,
+   "w": 103,
    "h": 62,
    "unfinished": false
   },
   {
-   "name": "nose",
-   "x": 648,
-   "y": 954,
-   "w": 203,
-   "h": 189,
+   "name": "lash-lower-closed-r",
+   "x": 800,
+   "y": 1006,
+   "w": 102,
+   "h": 61,
    "unfinished": false
   },
   {
@@ -203,17 +163,81 @@
    "unfinished": false
   },
   {
+   "name": "mouth-f",
+   "x": 685,
+   "y": 1108,
+   "w": 142,
+   "h": 107,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-l",
+   "x": 682,
+   "y": 1108,
+   "w": 145,
+   "h": 114,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-t",
+   "x": 687,
+   "y": 1106,
+   "w": 136,
+   "h": 104,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-m",
+   "x": 684,
+   "y": 1124,
+   "w": 142,
+   "h": 76,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-o",
+   "x": 682,
+   "y": 1104,
+   "w": 146,
+   "h": 115,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-e",
+   "x": 688,
+   "y": 1106,
+   "w": 140,
+   "h": 108,
+   "unfinished": false
+  },
+  {
+   "name": "mouth-closed",
+   "x": 688,
+   "y": 1105,
+   "w": 140,
+   "h": 111,
+   "unfinished": false
+  },
+  {
+   "name": "nose",
+   "x": 648,
+   "y": 954,
+   "w": 203,
+   "h": 189,
+   "unfinished": false
+  },
+  {
    "name": "brow-l",
    "x": 612,
-   "y": 942,
+   "y": 952,
    "w": 104,
    "h": 44,
    "unfinished": false
   },
   {
    "name": "brow-r",
-   "x": 784,
-   "y": 942,
+   "x": 783,
+   "y": 952,
    "w": 104,
    "h": 44,
    "unfinished": false
@@ -243,27 +267,43 @@
    "unfinished": false
   },
   {
-   "name": "hair-curl",
-   "x": 558,
-   "y": 1178,
-   "w": 132,
-   "h": 297,
-   "unfinished": true
+   "name": "lash-closed-l",
+   "x": 587,
+   "y": 1000,
+   "w": 117,
+   "h": 40,
+   "unfinished": false
   },
   {
-   "name": "earrings",
-   "x": 537,
-   "y": 986,
-   "w": 427,
-   "h": 134,
-   "unfinished": true
+   "name": "lash-closed-r",
+   "x": 797,
+   "y": 1000,
+   "w": 118,
+   "h": 40,
+   "unfinished": false
+  },
+  {
+   "name": "hair-curl",
+   "x": 558,
+   "y": 1176,
+   "w": 142,
+   "h": 300,
+   "unfinished": false
+  },
+  {
+   "name": "hair-sidecurls",
+   "x": 538,
+   "y": 999,
+   "w": 425,
+   "h": 118,
+   "unfinished": false
   },
   {
    "name": "hair-front",
    "x": 413,
    "y": 663,
    "w": 662,
-   "h": 436,
+   "h": 438,
    "unfinished": false
   }
  ]

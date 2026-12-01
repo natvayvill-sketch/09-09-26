@@ -1,8 +1,18 @@
-// THROWAWAY SPIKE: a 2D layered puppet for the Living Portrait, drawn on a
-// plain 2D canvas from the parts exported out of vtuber.psd. Blinking and the
-// talking mouth are faked by squashing/moving the existing parts until Lee
-// draws closed eyes and mouth shapes. Not wired into the real page yet.
+// A 2D layered puppet for the Living Portrait, drawn on a plain 2D canvas from
+// the parts exported out of vtuber.psd (scripts/export-vtuber-parts.py).
+// Blinks crossfade to Lee's closed-eye drawings; the mouth switches between
+// Lee's drawn mouth shapes. Not wired into the real page yet.
 import type { PoseUpdate } from "../tracker/types";
+import {
+  chooseMouth,
+  eyeClosedness,
+  faceOffset,
+  hairWeight,
+  stepSpring,
+  type HeadShape,
+  type MouthShape,
+  type Spring,
+} from "./rig";
 
 interface PartInfo {
   name: string;
@@ -19,38 +29,74 @@ interface Manifest {
 }
 interface Part extends PartInfo {
   img: HTMLImageElement;
+  /** For tiled (warped) parts: which CELL-sized tiles have any paint in them. */
+  cells?: boolean[];
+  cols?: number;
 }
 
-/** How far each part slides when the head turns: + moves with the face, - moves against it (sits behind). */
-const DEPTH: Record<string, number> = {
-  halo: -0.55,
-  "hair-back": -0.3,
-  head: 0.05,
-  earrings: 0.05,
-  "eye-white-l": 0.34, "eye-white-r": 0.34,
-  "eyelid-l": 0.34, "eyelid-r": 0.34,
-  "lash-lower-l": 0.35, "lash-lower-r": 0.35,
-  "lash-upper-l": 0.36, "lash-upper-r": 0.36,
-  "brow-l": 0.38, "brow-r": 0.38,
-  "mouth-inside": 0.4, "lip-lower": 0.4, "lip-upper": 0.4,
-  nose: 0.55,
-  crown: 0.5,
-  "hair-curl": 0.5,
-  "hair-front": 0.45,
+/** The face oval in artwork pixels (1500x2000), measured from the head layer. */
+const HEAD: HeadShape = { cx: 749, cy: 993, rx: 205, ry: 250 };
+/** How far the middle of the face slides on a turn/nod, relative to K. */
+const FACE_DEPTH = 0.4;
+/** Pixels (artwork space) a depth-1 point slides per radian of turn / nod. */
+const K = { yaw: 120, pitch: 85 };
+
+/** Extra depth on top of the face dome: things that stick out (nose) or lie over the skin. */
+const EXTRA: Record<string, number> = {
+  nose: 0.15,
+  crown: 0.04,
+  "brow-l": 0.02, "brow-r": 0.02,
+  "lash-upper-l": 0.01, "lash-upper-r": 0.01,
+  "lash-lower-l": 0.01, "lash-lower-r": 0.01,
+  "lash-closed-l": 0.01, "lash-closed-r": 0.01,
+  "lash-lower-closed-l": 0.01, "lash-lower-closed-r": 0.01,
+  "mouth-closed": 0.03, "mouth-e": 0.03, "mouth-t": 0.03, "mouth-l": 0.03,
+  "mouth-o": 0.03, "mouth-f": 0.03, "mouth-m": 0.03,
+  "hair-front": 0.06,
+  "hair-curl": 0.06,
+  "hair-sidecurls": 0.06,
 };
-const IRIS_EXTRA_DEPTH = 0.1;
-const BODY = new Set(["sleeve-back-r", "sleeve-back-l", "sleeve-puff-r", "sleeve-puff-l", "torso", "tassels"]);
-const HAIR = new Set(["hair-back", "hair-front", "hair-curl"]);
-/** Drawn as part of the eye or mouth composites, not on their own. */
-const COMPOSITED = new Set(["iris-l", "iris-r", "highlight-l", "highlight-r", "teeth-top", "teeth-bottom"]);
+/** Parts behind the head: a fixed depth, sliding against the turn. */
+const BEHIND: Record<string, number> = { halo: -0.55, "hair-back": -0.3 };
+/** Wide parts drawn as a grid of tiles so they can bend (face surface, hair). */
+const TILED = new Set(["head", "crown", "hair-front", "hair-back", "hair-curl", "hair-sidecurls"]);
+const CELL = 20;
+
+interface HairRig {
+  rootY: number;
+  tipY: number;
+  stiffness: number;
+  damping: number;
+  /** How much the tips hang straight down when the head tilts (0 = stiff, 1 = fully). */
+  gravity: number;
+  sway: number;
+  phase: number;
+}
+const HAIR: Record<string, HairRig> = {
+  "hair-back": { rootY: 770, tipY: 1432, stiffness: 22, damping: 4.5, gravity: 0.28, sway: 2.2, phase: 0 },
+  "hair-front": { rootY: 700, tipY: 1098, stiffness: 45, damping: 7, gravity: 0.12, sway: 1.4, phase: 1.3 },
+  "hair-curl": { rootY: 1180, tipY: 1475, stiffness: 30, damping: 5, gravity: 0.4, sway: 2, phase: 2.1 },
+  "hair-sidecurls": { rootY: 1000, tipY: 1117, stiffness: 50, damping: 6, gravity: 0.3, sway: 1, phase: 0.7 },
+};
+
+const BODY = new Set(["sleeve-l", "sleeve-r", "torso"]);
+/** Drawn as part of the eye composite, not on their own. */
+const COMPOSITED = new Set(["iris-l", "iris-r", "highlight-l", "highlight-r"]);
+/** Open-eye drawings fade out and closed-eye drawings fade in as an eye blinks. */
+const OPEN_EYE = new Set(["eyelid-l", "eyelid-r", "lash-lower-l", "lash-lower-r"]);
+const CLOSED_EYE = new Set([
+  "eyelid-closed-l", "eyelid-closed-r", "lash-closed-l", "lash-closed-r",
+  "lash-lower-closed-l", "lash-lower-closed-r",
+]);
+/** A new mouth shape must hold this long before it shows (stops flicker)… */
+const MOUTH_HOLD = 0.06;
+/** …and then crossfades in over this long. */
+const MOUTH_FADE = 0.08;
 
 /** Region of the 1500x2000 artwork shown in the canvas. */
 const VIEW = { x: 0, y: 230, w: 1500, h: 1770 };
 const NECK = { x: 750, y: 1225 };
-const HEAD_TOP = { x: 750, y: 760 };
-/** Pixels (artwork space) a depth-1 part slides per radian of turn / nod. */
-const K_YAW = 120;
-const K_PITCH = 85;
+const IRIS_EXTRA = 0.08;
 
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
 
@@ -63,6 +109,25 @@ export interface Puppet {
   setShowUnfinished(show: boolean): void;
   setAutoBlink(on: boolean): void;
   dispose(): void;
+}
+
+/** Marks which tiles of an image contain any paint, so empty ones are skipped each frame. */
+function paintedCells(img: HTMLImageElement): { cells: boolean[]; cols: number } {
+  const c = document.createElement("canvas");
+  c.width = img.width;
+  c.height = img.height;
+  const x = c.getContext("2d")!;
+  x.drawImage(img, 0, 0);
+  const data = x.getImageData(0, 0, c.width, c.height).data;
+  const cols = Math.ceil(c.width / CELL);
+  const rows = Math.ceil(c.height / CELL);
+  const cells = new Array<boolean>(cols * rows).fill(false);
+  for (let py = 0; py < c.height; py += 2) {
+    for (let px = 0; px < c.width; px += 2) {
+      if (data[(py * c.width + px) * 4 + 3]! > 4) cells[Math.floor(py / CELL) * cols + Math.floor(px / CELL)] = true;
+    }
+  }
+  return { cells, cols };
 }
 
 export function createPuppet(): Puppet {
@@ -79,8 +144,14 @@ export function createPuppet(): Puppet {
 
   // Life
   let t = 0;
-  let hairLag = 0, hairVel = 0;
   let nextBlinkAt = 2, blinkT = -1;
+  const hairX = new Map<string, Spring>();
+  const hairY = new Map<string, Spring>();
+  let mouth: MouthShape = "closed";
+  let prevMouth: MouthShape = "closed";
+  let mouthFade = 1;
+  let pendingMouth: MouthShape = "closed";
+  let pendingFor = 0;
 
   const scratch = document.createElement("canvas");
   const sctx = scratch.getContext("2d")!;
@@ -92,9 +163,80 @@ export function createPuppet(): Puppet {
     return sctx;
   }
 
-  function parallax(name: string): { dx: number; dy: number } {
-    const d = DEPTH[name] ?? 0;
-    return { dx: yaw * d * K_YAW, dy: pitch * d * K_PITCH };
+  /** Offset of a point on the head for the current turn/nod. */
+  function offsetAt(name: string, x: number, y: number): { dx: number; dy: number } {
+    const behind = BEHIND[name];
+    if (behind !== undefined) return { dx: yaw * K.yaw * behind, dy: pitch * K.pitch * behind };
+    return faceOffset(x, y, yaw, pitch, HEAD, K, FACE_DEPTH, EXTRA[name] ?? 0);
+  }
+  /** Small parts move as one piece, by the offset at their centre. */
+  function partOffset(p: PartInfo): { dx: number; dy: number } {
+    return offsetAt(p.name, p.x + p.w / 2, p.y + p.h / 2);
+  }
+
+  /**
+   * Draws a part as tiles that bend with `move`. Each tile's left/right edges are
+   * placed by the sideways movement measured on those edges, and its top/bottom
+   * edges by the vertical movement on those edges, so neighbouring tiles share
+   * edges and stretch to meet instead of pulling apart.
+   */
+  function drawTiled(c: CanvasRenderingContext2D, part: Part, move: (x: number, y: number) => { dx: number; dy: number }): void {
+    const { cells, cols } = part;
+    if (!cells || !cols) return;
+    for (let i = 0; i < cells.length; i++) {
+      if (!cells[i]) continue;
+      const sx = (i % cols) * CELL;
+      const sy = Math.floor(i / cols) * CELL;
+      const sw = Math.min(CELL, part.w - sx);
+      const sh = Math.min(CELL, part.h - sy);
+      const x0 = part.x + sx, x1 = x0 + sw;
+      const y0 = part.y + sy, y1 = y0 + sh;
+      const midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
+      const left = x0 + move(x0, midY).dx;
+      const right = x1 + move(x1, midY).dx;
+      const top = y0 + move(midX, y0).dy;
+      const bottom = y1 + move(midX, y1).dy;
+      // Overlap neighbours by about one screen pixel, taking the extra from the
+      // artwork itself (not stretching), so no hairline of background shows between tiles.
+      const ox0 = Math.min(overlap, sx), oy0 = Math.min(overlap, sy);
+      const ox1 = Math.min(overlap, part.w - sx - sw), oy1 = Math.min(overlap, part.h - sy - sh);
+      const kx = (right - left) / sw, ky = (bottom - top) / sh;
+      c.drawImage(
+        part.img,
+        sx - ox0, sy - oy0, sw + ox0 + ox1, sh + oy0 + oy1,
+        left - ox0 * kx, top - oy0 * ky, (sw + ox0 + ox1) * kx, (sh + oy0 + oy1) * ky,
+      );
+    }
+  }
+  /** About one screen pixel, in artwork pixels; set each frame from the canvas scale. */
+  let overlap = 1;
+
+  function hairMove(part: Part): (x: number, y: number) => { dx: number; dy: number } {
+    const rig = HAIR[part.name]!;
+    const sx = hairX.get(part.name)!;
+    const sy = hairY.get(part.name)!;
+    const drive = hairDrive(part.name, rig);
+    const lagX = sx.pos - drive.x;
+    const lagY = sy.pos - drive.y;
+    const sinRoll = Math.sin(roll);
+    return (x, y) => {
+      const base = offsetAt(part.name, x, y);
+      const wgt = hairWeight(y, rig.rootY, rig.tipY);
+      const below = Math.max(0, y - rig.rootY);
+      // Tips trail behind the head, hang toward the floor on a tilt, and ripple gently.
+      const ripple = Math.sin(t * 1.4 + rig.phase - below * 0.012) * rig.sway * wgt;
+      return {
+        dx: base.dx + lagX * wgt + rig.gravity * below * sinRoll + ripple,
+        dy: base.dy + lagY * wgt,
+      };
+    };
+  }
+
+  /** Where the middle of a hair part would be if it were rigid, in screen terms. */
+  function hairDrive(name: string, rig: HairRig): { x: number; y: number } {
+    const midY = (rig.rootY + rig.tipY) / 2;
+    const o = offsetAt(name, HEAD.cx, midY);
+    return { x: o.dx + (NECK.y - midY) * roll, y: o.dy };
   }
 
   function drawEye(c: CanvasRenderingContext2D, side: "l" | "r", blink: number): void {
@@ -102,78 +244,69 @@ export function createPuppet(): Puppet {
     const iris = byName.get(`iris-${side}`);
     const shine = byName.get(`highlight-${side}`);
     if (!white) return;
-    // Iris and highlight, clipped to the eye white.
+    // Iris and highlight, clipped to the eye white; the iris leads the turn a little (gaze).
     const o = off(white.w, white.h);
     o.drawImage(white.img, 0, 0);
     o.globalCompositeOperation = "source-atop";
-    const gaze = yaw * IRIS_EXTRA_DEPTH * K_YAW;
-    if (iris) o.drawImage(iris.img, iris.x - white.x + gaze, iris.y - white.y + pitch * IRIS_EXTRA_DEPTH * K_PITCH);
-    if (shine && blink < 0.6) o.drawImage(shine.img, shine.x - white.x + gaze, shine.y - white.y);
+    const gx = yaw * IRIS_EXTRA * K.yaw;
+    const gy = pitch * IRIS_EXTRA * K.pitch;
+    if (iris) o.drawImage(iris.img, iris.x - white.x + gx, iris.y - white.y + gy);
+    if (shine && blink < 0.6) o.drawImage(shine.img, shine.x - white.x + gx, shine.y - white.y);
     o.globalCompositeOperation = "source-over";
 
-    // Blink: squash the eye towards the lower lid.
-    const { dx, dy } = parallax(white.name);
+    // Start of a blink: the eye narrows a little before the closed drawing takes over.
+    const { dx, dy } = partOffset(white);
     const pivotY = white.y + white.h * 0.72;
     c.save();
     c.translate(white.x + dx, pivotY + dy);
-    c.scale(1, Math.max(0.001, 1 - blink));
+    c.scale(1, Math.max(0.001, 1 - 0.45 * blink));
     c.drawImage(scratch, 0, -(pivotY - white.y));
     c.restore();
   }
 
   function drawUpperLash(c: CanvasRenderingContext2D, part: Part, blink: number): void {
     const white = byName.get(part.name.replace("lash-upper", "eye-white"));
-    const { dx, dy } = parallax(part.name);
+    const { dx, dy } = partOffset(part);
     const cy = part.y + part.h * 0.5;
     const target = white ? white.y + white.h * 0.72 : cy;
-    c.save();
-    c.translate(part.x + part.w / 2 + dx, cy + dy + blink * (target - cy));
-    // Flips into a downward arc when closed, which reads as a shut eye.
-    c.scale(1, Math.max(-0.45, 1 - 1.45 * blink));
-    c.drawImage(part.img, -part.w / 2, -part.h / 2);
-    c.restore();
+    // Comes partway down with the lid, then fades out as the closed lashes fade in.
+    c.drawImage(part.img, part.x + dx, part.y + dy + blink * 0.45 * (target - cy));
   }
 
-  function mouthOpen(): number {
-    return clamp01((w.aa ?? 0) + (w.ou ?? 0) * 0.6 + (w.ih ?? 0) * 0.25);
-  }
-  const LOWER_DROP = 28;
-  const UPPER_LIFT = 4;
-
-  function drawMouthInside(c: CanvasRenderingContext2D, inside: Part): void {
-    const open = mouthOpen();
-    if (open < 0.02) return;
-    const ou = w.ou ?? 0;
-    const top = byName.get("teeth-top");
-    const bottom = byName.get("teeth-bottom");
-    const o = off(inside.w, inside.h);
-    // Inside of the mouth, scaled open from its centre line.
-    o.save();
-    o.translate(inside.w / 2, inside.h / 2);
-    o.scale(1 - 0.35 * ou, open);
-    o.drawImage(inside.img, -inside.w / 2, -inside.h / 2);
-    o.restore();
-    o.globalCompositeOperation = "source-atop";
-    const shift = ((LOWER_DROP - UPPER_LIFT) / 2) * open;
-    if (top) o.drawImage(top.img, top.x - inside.x, top.y - inside.y - UPPER_LIFT * open - shift);
-    if (bottom) o.drawImage(bottom.img, bottom.x - inside.x, bottom.y - inside.y + LOWER_DROP * open * 0.6 - shift);
-    o.globalCompositeOperation = "source-over";
-
-    const { dx, dy } = parallax(inside.name);
-    c.drawImage(scratch, inside.x + dx, inside.y + dy + shift);
-  }
-
-  function drawLip(c: CanvasRenderingContext2D, part: Part): void {
-    const open = mouthOpen();
-    const ou = w.ou ?? 0;
+  /** Draws one of Lee's mouth drawings; a smile widens and lifts it slightly. */
+  function drawMouth(c: CanvasRenderingContext2D, part: Part): void {
     const happy = w.happy ?? 0;
-    const { dx, dy } = parallax(part.name);
-    const lift = part.name === "lip-upper" ? -UPPER_LIFT * open : LOWER_DROP * open;
+    const { dx, dy } = partOffset(part);
     c.save();
-    c.translate(part.x + part.w / 2 + dx, part.y + dy + lift - happy * 3);
-    c.scale(1 - 0.22 * ou + 0.07 * happy, 1);
+    c.translate(part.x + part.w / 2 + dx, part.y + dy - happy * 3);
+    c.scale(1 + 0.07 * happy, 1);
     c.drawImage(part.img, -part.w / 2, 0);
     c.restore();
+  }
+
+  /** Switch mouths only once a new shape has held briefly, then crossfade to it. */
+  function updateMouth(dt: number): void {
+    const want = chooseMouth(w);
+    if (want === mouth) {
+      pendingFor = 0;
+    } else if (want !== pendingMouth) {
+      pendingMouth = want;
+      pendingFor = 0;
+    } else if ((pendingFor += dt) >= MOUTH_HOLD) {
+      prevMouth = mouth;
+      mouth = want;
+      mouthFade = 0;
+      pendingFor = 0;
+    }
+    mouthFade = Math.min(1, mouthFade + dt / MOUTH_FADE);
+  }
+
+  /** How visible a mouth drawing is right now (0 when it isn't the current or fading shape). */
+  function mouthAlpha(name: string): number {
+    const shape = name.slice("mouth-".length);
+    if (shape === mouth) return mouthFade;
+    if (shape === prevMouth) return 1 - mouthFade;
+    return 0;
   }
 
   return {
@@ -189,7 +322,7 @@ export function createPuppet(): Puppet {
           (info) =>
             new Promise<Part>((resolve, reject) => {
               const img = new Image();
-              img.onload = () => resolve({ ...info, img });
+              img.onload = () => resolve({ ...info, img, ...(TILED.has(info.name) ? paintedCells(img) : {}) });
               img.onerror = () => reject(new Error(`could not load ${info.name}`));
               img.src = `${base}/${info.name}.webp`;
             }),
@@ -197,6 +330,11 @@ export function createPuppet(): Puppet {
       );
       byName.clear();
       for (const p of parts) byName.set(p.name, p);
+      for (const name of Object.keys(HAIR)) {
+        const d = hairDrive(name, HAIR[name]!);
+        hairX.set(name, { pos: d.x, vel: 0 });
+        hairY.set(name, { pos: d.y, vel: 0 });
+      }
     },
 
     applyPose(pose) {
@@ -211,10 +349,12 @@ export function createPuppet(): Puppet {
       if (!canvas || !ctx || parts.length === 0) return;
       t += dt;
 
-      // Hair trails behind head tilts on a soft spring.
-      hairVel += (roll - hairLag) * 60 * dt - hairVel * 9 * dt;
-      hairLag += hairVel * dt;
-      const hairSwing = (hairLag - roll) * 0.8;
+      // Hair springs chase where the hair would be if it were stiff; the gap is the lag.
+      for (const [name, rig] of Object.entries(HAIR)) {
+        const d = hairDrive(name, rig);
+        hairX.set(name, stepSpring(hairX.get(name)!, d.x, rig.stiffness, rig.damping, dt));
+        hairY.set(name, stepSpring(hairY.get(name)!, d.y, rig.stiffness, rig.damping, dt));
+      }
 
       // Idle blink when nothing else is blinking.
       let idleBlink = 0;
@@ -230,49 +370,56 @@ export function createPuppet(): Puppet {
           }
         }
       }
-      // The puppet's left eye is on the viewer's right; the mapping mirrors the
-      // camera, so blinkLeft drives the eye on the viewer's left.
       const blinkL = clamp01(Math.max(w.blinkLeft ?? 0, w.blink ?? 0, idleBlink));
       const blinkR = clamp01(Math.max(w.blinkRight ?? 0, w.blink ?? 0, idleBlink));
+      const closedL = eyeClosedness(blinkL);
+      const closedR = eyeClosedness(blinkR);
+      const closedFor = (name: string) => (name.endsWith("-l") ? closedL : closedR);
+      updateMouth(dt);
       const breathe = Math.sin((t * Math.PI * 2) / 4.2);
 
       const c = ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, canvas.width, canvas.height);
       const s = Math.min(canvas.width / VIEW.w, canvas.height / VIEW.h);
+      overlap = Math.max(1, 1 / s);
       c.setTransform(s, 0, 0, s, (canvas.width - VIEW.w * s) / 2 - VIEW.x * s, (canvas.height - VIEW.h * s) / 2 - VIEW.y * s);
       c.imageSmoothingQuality = "high";
 
       for (const part of parts) {
         if (part.unfinished && !showUnfinished) continue;
         if (COMPOSITED.has(part.name)) continue;
+        let alpha = 1;
+        if (part.name.startsWith("mouth-")) alpha = mouthAlpha(part.name);
+        else if (CLOSED_EYE.has(part.name)) alpha = closedFor(part.name);
+        else if (OPEN_EYE.has(part.name) || part.name.startsWith("eye-white") || part.name.startsWith("lash-upper")) {
+          alpha = 1 - closedFor(part.name);
+        }
+        if (alpha <= 0.001) continue;
         c.save();
+        c.globalAlpha = alpha;
         if (BODY.has(part.name)) {
           // Breathing: a slight rise of the shoulders, plus a little follow-through from the head.
           c.translate(NECK.x, 2000);
           c.scale(1, 1 + breathe * 0.004);
           c.translate(-NECK.x, -2000);
-          c.translate(yaw * 0.06 * K_YAW, 0);
+          c.translate(yaw * 0.06 * K.yaw, 0);
         } else {
           c.translate(0, -breathe * 3);
           c.translate(NECK.x, NECK.y);
           c.rotate(roll);
           c.translate(-NECK.x, -NECK.y);
-          if (HAIR.has(part.name)) {
-            c.translate(HEAD_TOP.x, HEAD_TOP.y);
-            c.rotate(hairSwing * (part.name === "hair-back" ? 0.6 : 0.35));
-            c.translate(-HEAD_TOP.x, -HEAD_TOP.y);
-          }
         }
 
-        if (part.name === "eye-white-l") drawEye(c, "l", blinkL);
+        if (part.name in HAIR) drawTiled(c, part, hairMove(part));
+        else if (TILED.has(part.name)) drawTiled(c, part, (x, y) => offsetAt(part.name, x, y));
+        else if (part.name === "eye-white-l") drawEye(c, "l", blinkL);
         else if (part.name === "eye-white-r") drawEye(c, "r", blinkR);
         else if (part.name === "lash-upper-l") drawUpperLash(c, part, blinkL);
         else if (part.name === "lash-upper-r") drawUpperLash(c, part, blinkR);
-        else if (part.name === "mouth-inside") drawMouthInside(c, part);
-        else if (part.name === "lip-upper" || part.name === "lip-lower") drawLip(c, part);
+        else if (part.name.startsWith("mouth-")) drawMouth(c, part);
         else {
-          const { dx, dy } = parallax(part.name);
+          const { dx, dy } = partOffset(part);
           const brow = part.name.startsWith("brow") ? -(w.surprised ?? 0) * 16 + Math.max(blinkL, blinkR) * 2 : 0;
           c.drawImage(part.img, part.x + dx, part.y + dy + brow);
         }

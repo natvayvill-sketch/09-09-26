@@ -97,6 +97,10 @@ export function mapFaceToPose(
     targets.aa = clamp01(jaw * (1 - pucker));
     targets.ou = clamp01(Math.max(pucker, funnel) * 0.8);
     targets.ih = clamp01(mclose * 0.5 + jaw * 0.2);
+    // Lip shapes for the 2D puppet's drawn mouths ("m" pressed lips, "f" tucked
+    // lower lip). The 3D avatar has no presets with these names and ignores them.
+    targets.press = clamp01((((bs.mouthPressLeft ?? 0) + (bs.mouthPressRight ?? 0)) / 2) * 1.5);
+    targets.rollLower = clamp01((bs.mouthRollLower ?? 0) * 1.5);
 
     targets.happy = clamp01(
       (((bs.mouthSmileLeft ?? 0) + (bs.mouthSmileRight ?? 0)) / 2) *

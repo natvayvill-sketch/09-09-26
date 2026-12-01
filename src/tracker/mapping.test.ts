@@ -194,3 +194,20 @@ describe("mapFaceToPose - head rotation split and clamp", () => {
     expect(Math.abs(neckY)).toBeLessThan(Math.abs(headY));
   });
 });
+
+describe("mapFaceToPose - lip shapes for the 2D mouth drawings", () => {
+  it("reports pressed lips (m) and a tucked lower lip (f)", () => {
+    let state = createMappingState();
+    let w: Record<string, number> = {};
+    for (let i = 0; i < 60; i++) {
+      const r = mapFaceToPose(
+        face({ blendshapes: { mouthPressLeft: 0.5, mouthPressRight: 0.5, mouthRollLower: 0.5 } }),
+        state,
+      );
+      state = r.state;
+      w = r.pose.expressionWeights;
+    }
+    expect(w.press).toBeGreaterThan(0.5);
+    expect(w.rollLower).toBeGreaterThan(0.5);
+  });
+});

@@ -10,24 +10,26 @@ const sliders = [
   { id: 'blink', label: 'Blink', min: 0, max: 1, step: 0.01, unit: '' },
   { id: 'aa', label: 'Mouth open (aa)', min: 0, max: 1, step: 0.01, unit: '' },
   { id: 'ou', label: 'Round mouth (ou)', min: 0, max: 1, step: 0.01, unit: '' },
+  { id: 'press', label: 'Pressed lips (m)', min: 0, max: 1, step: 0.01, unit: '' },
+  { id: 'rollLower', label: 'Tucked lower lip (f)', min: 0, max: 1, step: 0.01, unit: '' },
   { id: 'happy', label: 'Smile', min: 0, max: 1, step: 0.01, unit: '' },
   { id: 'surprised', label: 'Surprised (brows)', min: 0, max: 1, step: 0.01, unit: '' },
 ];
 ---
 <PageLayout title="Portrait spike" noindex>
   <h1>2D puppet test</h1>
-  <p class="note">Rough test of your vtuber.psd as a moving puppet. Blinking and the talking mouth are faked in code until you draw them.</p>
+  <p class="note">Your vtuber.psd as a moving puppet: drawn closed eyes for blinks and seven drawn mouth shapes for talking.</p>
 
   <div class="spike">
     <div class="stage">
       <canvas id="puppet" aria-label="2D puppet preview"></canvas>
       <p id="status" class="status">Loading parts…</p>
     </div>
+    <p id="readout" class="readout" hidden></p>
 
     <div class="controls">
       <button type="button" id="camera">Use my webcam</button>
       <label class="check"><input type="checkbox" id="autoblink" checked /> Blink on its own</label>
-      <label class="check"><input type="checkbox" id="unfinished" /> Show unfinished parts (sleeves, tassels, curl, earrings)</label>
       <button type="button" id="wiggle">Play a demo</button>
       {sliders.map((s) => (
         <label class="slider">
@@ -53,7 +55,7 @@ const sliders = [
     if (!(canvas instanceof HTMLCanvasElement) || teardown) return;
     const status = document.getElementById('status')!;
     const video = document.getElementById('spike-video') as HTMLVideoElement;
-    const ids = ['yaw', 'pitch', 'roll', 'blink', 'aa', 'ou', 'happy', 'surprised'];
+    const ids = ['yaw', 'pitch', 'roll', 'blink', 'aa', 'ou', 'press', 'rollLower', 'happy', 'surprised'];
     const inputs = Object.fromEntries(ids.map((id) => [id, document.getElementById(id) as HTMLInputElement]));
     const val = (id: string) => Number(inputs[id]!.value);
     // Preset poses for testing: ?yaw=20&aa=0.8 …
@@ -72,7 +74,7 @@ const sliders = [
     puppet.setAutoBlink(!still);
     if (still) (document.getElementById('autoblink') as HTMLInputElement).checked = false;
 
-    let mode: 'sliders' | 'camera' | 'demo' = 'sliders';
+    let mode: 'sliders' | 'camera' | 'demo' = params.has('demo') ? 'demo' : 'sliders';
     let stream: MediaStream | null = null;
     let tracker: { detect(v: HTMLVideoElement, t: number): any; close(): void } | null = null;
     let mapping: any = null;
@@ -83,7 +85,10 @@ const sliders = [
       return {
         neckEuler: { x: 0, y: 0, z: 0 },
         headEuler: { x: val('pitch') * DEG, y: val('yaw') * DEG, z: val('roll') * DEG },
-        expressionWeights: { blink: val('blink'), aa: val('aa'), ou: val('ou'), happy: val('happy'), surprised: val('surprised') },
+        expressionWeights: {
+          blink: val('blink'), aa: val('aa'), ou: val('ou'), press: val('press'), rollLower: val('rollLower'),
+          happy: val('happy'), surprised: val('surprised'),
+        },
       };
     }
 
@@ -116,9 +121,6 @@ const sliders = [
     });
     (document.getElementById('autoblink') as HTMLInputElement).addEventListener('change', (e) =>
       puppet.setAutoBlink((e.target as HTMLInputElement).checked),
-    );
-    (document.getElementById('unfinished') as HTMLInputElement).addEventListener('change', (e) =>
-      puppet.setShowUnfinished((e.target as HTMLInputElement).checked),
     );
 
     const camButton = document.getElementById('camera') as HTMLButtonElement;
@@ -178,6 +180,8 @@ const sliders = [
 
     let raf = 0;
     let last = performance.now();
+    let lastReadout = 0;
+    const readout = document.getElementById('readout')!;
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -186,6 +190,16 @@ const sliders = [
         const r = mapping.mapFaceToPose(raw, mapState);
         mapState = r.state;
         puppet.applyPose(r.pose);
+        // Live numbers for debugging the tracking (degrees, what the puppet receives).
+        if (now - lastReadout > 150) {
+          lastReadout = now;
+          const p = r.pose;
+          const deg = (n: number) => Math.round((n * 180) / Math.PI);
+          readout.hidden = false;
+          readout.textContent = raw.faceConfidence
+            ? `turn ${deg(p.neckEuler.y + p.headEuler.y)}°  ·  nod ${deg(p.neckEuler.x + p.headEuler.x)}° (+ = looking down)  ·  tilt ${deg(p.neckEuler.z + p.headEuler.z)}°  ·  mouth ${(p.expressionWeights.aa ?? 0).toFixed(2)}`
+            : 'no face found';
+        }
       } else if (mode === 'demo') {
         demoT += dt;
         puppet.applyPose(demoPose(demoT));
@@ -239,7 +253,15 @@ const sliders = [
     text-align: center;
     margin: 0;
   }
+  .readout {
+    grid-column: 1;
+    margin: 0;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+  }
   .controls {
+    grid-row: 1 / span 2;
+    grid-column: 2;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -265,6 +287,10 @@ const sliders = [
   @media (max-width: 40rem) {
     .spike {
       grid-template-columns: 1fr;
+    }
+    .controls {
+      grid-row: auto;
+      grid-column: 1;
     }
   }
 </style>
