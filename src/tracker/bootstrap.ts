@@ -22,7 +22,9 @@ function mount(): void {
     video,
     modelUrl: "/tracker/face_landmarker.task",
     wasmBase: "/tracker/wasm",
-    avatarUrl: "/tracker/avatar.vrm",
+    // Lee's 2D puppet parts (exported from originals/vtuber.psd).
+    // The 3D avatar, /tracker/avatar.vrm, is no longer used.
+    avatarUrl: "/images/vtuber/parts",
     moodBack: document.getElementById("lp-mood-back") ?? undefined,
     moodFront: document.getElementById("lp-mood-front") ?? undefined,
   });

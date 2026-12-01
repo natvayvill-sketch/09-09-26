@@ -1,7 +1,8 @@
 // A 2D layered puppet for the Living Portrait, drawn on a plain 2D canvas from
 // the parts exported out of vtuber.psd (scripts/export-vtuber-parts.py).
 // Blinks crossfade to Lee's closed-eye drawings; the mouth switches between
-// Lee's drawn mouth shapes. Not wired into the real page yet.
+// Lee's drawn mouth shapes. Used by the Living Portrait page through
+// src/tracker/puppetScene.ts, and by the /spike-portrait/ test page.
 import type { PoseUpdate } from "../tracker/types";
 import {
   chooseMouth,
@@ -94,8 +95,17 @@ const MOUTH_HOLD = 0.06;
 /** …and then crossfades in over this long. */
 const MOUTH_FADE = 0.08;
 
-/** Region of the 1500x2000 artwork shown in the canvas. */
-const VIEW = { x: 0, y: 230, w: 1500, h: 1770 };
+/** A region of the 1500x2000 artwork to show in the canvas. */
+export interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** The whole figure, halo to waist. */
+export const FULL_VIEW: View = { x: 0, y: 230, w: 1500, h: 1770 };
+/** Square, head and shoulders with the halo: for the square Living Portrait frame. */
+export const PORTRAIT_VIEW: View = { x: 125, y: 300, w: 1250, h: 1250 };
 const NECK = { x: 750, y: 1225 };
 const IRIS_EXTRA = 0.08;
 
@@ -109,6 +119,10 @@ export interface Puppet {
   resize(cssWidth: number, cssHeight: number): void;
   setShowUnfinished(show: boolean): void;
   setAutoBlink(on: boolean): void;
+  /** Highest device-pixel ratio to draw at (lower = cheaper on slow devices). */
+  setPixelRatioCap(cap: number): void;
+  /** Where the head is in the canvas, as fractions of its size, for the mood effects. */
+  headAnchor(): { x: number; y: number; size: number; roll: number } | null;
   dispose(): void;
 }
 
@@ -131,7 +145,8 @@ function paintedCells(img: HTMLImageElement): { cells: boolean[]; cols: number }
   return { cells, cols };
 }
 
-export function createPuppet(): Puppet {
+export function createPuppet(VIEW: View = FULL_VIEW): Puppet {
+  let pixelRatioCap = 2;
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
   let parts: Part[] = [];
@@ -427,7 +442,7 @@ export function createPuppet(): Puppet {
 
     resize(cssW, cssH) {
       if (!canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, pixelRatioCap);
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
     },
@@ -437,6 +452,26 @@ export function createPuppet(): Puppet {
     },
     setAutoBlink(on) {
       autoBlink = on;
+    },
+    setPixelRatioCap(cap) {
+      pixelRatioCap = cap;
+    },
+    headAnchor() {
+      if (!canvas || parts.length === 0) return null;
+      const s = Math.min(canvas.width / VIEW.w, canvas.height / VIEW.h);
+      const ox = (canvas.width - VIEW.w * s) / 2 - VIEW.x * s;
+      const oy = (canvas.height - VIEW.h * s) / 2 - VIEW.y * s;
+      // Head centre, turned with the head around the neck (same as the drawing).
+      const rx = HEAD.cx - NECK.x, ry = HEAD.cy - NECK.y;
+      const hx = NECK.x + rx * Math.cos(roll) - ry * Math.sin(roll);
+      const hy = NECK.y + rx * Math.sin(roll) + ry * Math.cos(roll);
+      return {
+        x: (hx * s + ox) / canvas.width,
+        y: (hy * s + oy) / canvas.height,
+        size: (2 * HEAD.ry * s) / canvas.height,
+        // Canvas rotation is clockwise-positive: the top of the head leans right.
+        roll,
+      };
     },
     dispose() {
       parts = [];

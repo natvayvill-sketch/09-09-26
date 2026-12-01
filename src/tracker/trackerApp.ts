@@ -109,9 +109,9 @@ export function start(opts: StartOpts): () => void {
             }
           }
           if (!scene) {
-            const { createVrmScene } = await import("./vrmScene");
+            const { createPuppetScene } = await import("./puppetScene");
             if (disposed) return;
-            scene = createVrmScene();
+            scene = createPuppetScene();
             const rect = opts.canvas.getBoundingClientRect();
             scene.mount(opts.canvas, rect.width || 480, rect.height || 480);
             scene.setQuality(tier);
