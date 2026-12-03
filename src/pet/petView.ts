@@ -1,13 +1,14 @@
 import type { AnimName, BehaviorSettings, PetState, Surface } from "./types";
 import { createPetState, requestSwap, step } from "./behavior";
-import { animFor, frameAt, hop, loops, resolveAnim } from "./animation";
-import { DEFAULT_FPS, petForPage, settingsFor, spriteUrl, type PetDef } from "./roster";
+import { allStrips, animFor, frameAt, hop, loops, mirrors, resolveAnim, sleepFrame, stripFor } from "./animation";
+import { DEFAULT_FPS, petForPage, settingsFor, type PetDef } from "./roster";
 import { readHidden, readLastEra, writeHidden, writeLastEra } from "./memory";
 
 /** A pet whose strips have loaded, with each strip's frame count. */
 interface LoadedPet {
   def: PetDef;
-  frames: Partial<Record<AnimName, number>>;
+  /** Frame count per loaded strip, keyed by file name (e.g. "walk_left"). */
+  frames: Record<string, number>;
   available: AnimName[];
   cfg: BehaviorSettings;
   /** How long one play of the blink strip takes, ms. 0 = no blink strip. */
@@ -28,26 +29,34 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+function stripUrl(def: PetDef, strip: string): string {
+  return `/pets/${def.id}/${strip}.png`;
+}
+
 /** Loads every strip a pet lists. null if idle or walk is missing. */
 async function loadPet(def: PetDef): Promise<LoadedPet | null> {
   const results = await Promise.all(
-    def.anims.map(async (anim) => {
+    allStrips(def).map(async (strip) => {
       try {
-        const img = await loadImage(spriteUrl(def, anim));
-        return [anim, Math.max(1, Math.floor(img.naturalWidth / def.frameSize))] as const;
+        const img = await loadImage(stripUrl(def, strip));
+        return [strip, Math.max(1, Math.floor(img.naturalWidth / def.frameSize))] as const;
       } catch {
         return null;
       }
     }),
   );
-  const frames: Partial<Record<AnimName, number>> = {};
+  const frames: Record<string, number> = {};
   for (const r of results) if (r) frames[r[0]] = r[1];
-  if (!frames.idle || !frames.walk) return null;
+  // An animation counts as available only if every strip it needs loaded.
+  const available = def.anims.filter((anim) =>
+    allStrips({ ...def, anims: [anim] }).every((strip) => frames[strip]),
+  );
+  if (!available.includes("idle") || !available.includes("walk")) return null;
   const blinkFps = def.fps?.blink ?? DEFAULT_FPS.blink;
   return {
     def,
     frames,
-    available: Object.keys(frames) as AnimName[],
+    available,
     cfg: settingsFor(def),
     blinkDurationMs: frames.blink ? (frames.blink / blinkFps) * 1000 : 0,
   };
@@ -86,6 +95,8 @@ export function startPet(): void {
   let rafId = 0;
   let lastTs = 0;
   let shownUrl = "";
+  /** Which of the pet's idle strips is showing; re-picked each time it stops. */
+  let idleVariant = 0;
 
   function layout(): { size: number; stationary: boolean; surface: Surface } {
     const coarse = coarseQuery.matches;
@@ -101,15 +112,27 @@ export function startPet(): void {
 
   function render(size: number): void {
     if (!pet || !state) return;
-    const anim = resolveAnim(pet.available, animFor(state.mode, state.blinkLeftMs > 0));
-    const count = pet.frames[anim] ?? 1;
+    const variants = pet.def.idleVariants;
+    // A blink is drawn facing front, so skip it while an idle like "back turned" is showing.
+    const canBlink = !variants?.length || variants[idleVariant % variants.length]!.blinks;
+    let anim = resolveAnim(pet.available, animFor(state.mode, canBlink && state.blinkLeftMs > 0));
+    // A sleep strip holding the whole nap also covers waking up (instead of sitting).
+    const phases = pet.def.sleepPhases;
+    const napMode =
+      phases && pet.available.includes("sleep") && (state.mode === "sleep" || state.mode === "wake")
+        ? state.mode
+        : null;
+    if (napMode) anim = "sleep";
+    const strip = stripFor(pet.def, anim, state.facing, idleVariant);
+    const count = pet.frames[strip] ?? 1;
     const fps = pet.def.fps?.[anim] ?? DEFAULT_FPS[anim];
     // A blink plays once from its own start; everything else runs on time in the current mode.
-    const frame =
-      anim === "blink"
+    const frame = napMode
+      ? sleepFrame(napMode, state.modeMs, fps, count, phases!)
+      : anim === "blink"
         ? frameAt(pet.blinkDurationMs - state.blinkLeftMs, fps, count, false)
         : frameAt(state.modeMs, fps, count, loops(state.mode));
-    const url = spriteUrl(pet.def, anim);
+    const url = stripUrl(pet.def, strip);
     if (url !== shownUrl) {
       sprite!.style.backgroundImage = `url("${url}")`;
       shownUrl = url;
@@ -117,7 +140,7 @@ export function startPet(): void {
     petEl!.style.setProperty("--pet-size", `${size}px`);
     sprite!.style.backgroundSize = `${count * size}px ${size}px`;
     sprite!.style.backgroundPosition = `${-frame * size}px 0`;
-    sprite!.style.transform = state.facing < 0 ? "scaleX(-1)" : "";
+    sprite!.style.transform = mirrors(pet.def) && state.facing < 0 ? "scaleX(-1)" : "";
     const { y, opacity } = hop(state.mode, state.timerMs, pet.cfg);
     petEl!.style.transform = `translate(${state.x - size / 2}px, ${y}px)`;
     petEl!.style.opacity = String(opacity);
@@ -144,6 +167,10 @@ export function startPet(): void {
     clicked = false;
     const prevMode = state.mode;
     state = step(state, input, dt, Math.random, pet.cfg);
+    // Each time the pet stops, it picks one of its idle strips.
+    if (state.mode === "idle" && prevMode !== "idle" && pet.def.idleVariants?.length) {
+      idleVariant = Math.floor(Math.random() * pet.def.idleVariants.length);
+    }
     // The old pet finished hopping out: bring the new one in at the same spot.
     if (prevMode === "exit" && state.mode !== "exit" && pending) {
       pet = pending;

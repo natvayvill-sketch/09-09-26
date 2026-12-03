@@ -10,6 +10,7 @@ import {
   type PetDef,
 } from "./roster";
 import { DEFAULT_SETTINGS } from "./behavior";
+import { allStrips } from "./animation";
 
 const pet = (id: string): PetDef => ({ id, frameSize: 32, anims: ["idle", "walk"] });
 const pets = { [DEFAULT_PET_ID]: pet(DEFAULT_PET_ID), cat: pet("cat"), owl: pet("owl") };
@@ -74,6 +75,12 @@ describe("spriteUrl / settingsFor", () => {
 });
 
 describe("the real roster", () => {
+  it("shows Sola everywhere for now", () => {
+    expect(DEFAULT_PET_ID).toBe("sola");
+    expect(Object.keys(ERA_PETS)).toEqual([]);
+    expect(choosePet("The Age of Man", null).id).toBe("sola");
+  });
+
   it("includes the default pet", () => {
     expect(PETS[DEFAULT_PET_ID]).toBeDefined();
   });
@@ -106,9 +113,10 @@ describe("the real roster", () => {
       } catch {
         // missing folder: every strip below is reported missing
       }
-      for (const anim of def.anims) {
+      // allStrips includes split strips like walk_left / walk_right and idle variants.
+      for (const strip of allStrips(def)) {
         // Exact-name match: macOS ignores case, but most web hosts don't.
-        const name = `${anim}.png`;
+        const name = `${strip}.png`;
         if (!files.includes(name)) {
           problems.push(`${dir}/${name} is missing`);
           continue;

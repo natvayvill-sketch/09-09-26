@@ -51,3 +51,54 @@ export function hop(
     opacity: mode === "enter" ? t : 1 - t,
   };
 }
+
+/** The parts of a pet's definition that decide which PNG strip to show. */
+export interface StripDef {
+  anims: readonly AnimName[];
+  /** Separate strips for walking left and right (the art isn't symmetrical). */
+  walkStrips?: { left: string; right: string };
+  /** Several idle strips; one is picked each time the pet stops. */
+  idleVariants?: readonly { strip: string; blinks: boolean }[];
+}
+
+/** The PNG (without .png) to show for an animation, facing and idle variant. */
+export function stripFor(def: StripDef, anim: AnimName, facing: 1 | -1, idleVariant: number): string {
+  if (anim === "walk" && def.walkStrips) return facing < 0 ? def.walkStrips.left : def.walkStrips.right;
+  if (anim === "idle" && def.idleVariants?.length) {
+    return def.idleVariants[idleVariant % def.idleVariants.length]!.strip;
+  }
+  return anim;
+}
+
+/** Every PNG a pet needs, for loading and for checking the files exist. */
+export function allStrips(def: StripDef): string[] {
+  return def.anims.flatMap((anim) => {
+    if (anim === "walk" && def.walkStrips) return [def.walkStrips.left, def.walkStrips.right];
+    if (anim === "idle" && def.idleVariants?.length) return def.idleVariants.map((v) => v.strip);
+    return [anim];
+  });
+}
+
+/** Pets with their own left/right walks are never flipped, so their art stays as drawn. */
+export function mirrors(def: StripDef): boolean {
+  return !def.walkStrips;
+}
+
+/**
+ * Frame of a sleep strip that holds the whole nap: `settle` frames of lying
+ * down (played once), then the sleeping frames (looped), then `rise` frames
+ * of getting up, played once while waking.
+ */
+export function sleepFrame(
+  mode: "sleep" | "wake",
+  modeMs: number,
+  fps: number,
+  frameCount: number,
+  phases: { settle: number; rise: number },
+): number {
+  const f = Math.floor((Math.max(0, modeMs) / 1000) * fps);
+  if (mode === "wake") return frameCount - phases.rise + Math.min(f, phases.rise - 1);
+  if (f < phases.settle) return f;
+  const asleep = Math.max(1, frameCount - phases.settle - phases.rise);
+  return phases.settle + ((f - phases.settle) % asleep);
+}

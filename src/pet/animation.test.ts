@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { HOP_PX, animFor, frameAt, hop, loops, resolveAnim } from "./animation";
+import { HOP_PX, animFor, frameAt, hop, loops, mirrors, resolveAnim, sleepFrame, stripFor } from "./animation";
 
 const cfg = { enterMs: 500, exitMs: 400 };
 
@@ -85,5 +85,49 @@ describe("hop", () => {
     const end = hop("exit", -30, cfg);
     expect(end.y).toBeCloseTo(0);
     expect(end.opacity).toBeCloseTo(0);
+  });
+});
+
+describe("stripFor (which PNG to show)", () => {
+  const plain = { id: "cat", frameSize: 32, anims: ["idle", "walk"] as const };
+  const sola = {
+    id: "sola",
+    frameSize: 39,
+    anims: ["idle", "walk"] as const,
+    walkStrips: { left: "walk_left", right: "walk_right" },
+    idleVariants: [{ strip: "idle", blinks: false }, { strip: "idle2", blinks: true }],
+  };
+
+  it("uses the animation's own name for ordinary pets", () => {
+    expect(stripFor(plain, "walk", -1, 0)).toBe("walk");
+    expect(stripFor(plain, "idle", 1, 1)).toBe("idle");
+  });
+
+  it("picks the left or right walk for pets drawn both ways", () => {
+    expect(stripFor(sola, "walk", 1, 0)).toBe("walk_right");
+    expect(stripFor(sola, "walk", -1, 0)).toBe("walk_left");
+  });
+
+  it("uses the chosen idle variant", () => {
+    expect(stripFor(sola, "idle", 1, 0)).toBe("idle");
+    expect(stripFor(sola, "idle", 1, 1)).toBe("idle2");
+  });
+
+  it("only mirrors pets that don't have their own left/right walks", () => {
+    expect(mirrors(plain)).toBe(true);
+    expect(mirrors(sola)).toBe(false);
+  });
+});
+
+describe("sleepFrame (settle down, sleep, get up)", () => {
+  const phases = { settle: 4, rise: 3 };
+  // 12 frames: 0-3 settle, 4-8 asleep (looping), 9-11 get up. 1 frame per second.
+  it("plays the settling frames once, then loops the sleeping frames", () => {
+    expect([0, 1, 2, 3].map((s) => sleepFrame("sleep", s * 1000, 1, 12, phases))).toEqual([0, 1, 2, 3]);
+    expect([4, 5, 8, 9, 10].map((s) => sleepFrame("sleep", s * 1000, 1, 12, phases))).toEqual([4, 5, 8, 4, 5]);
+  });
+
+  it("plays the getting-up frames once when waking, then holds the last", () => {
+    expect([0, 1, 2, 5].map((s) => sleepFrame("wake", s * 1000, 1, 12, phases))).toEqual([9, 10, 11, 11]);
   });
 });
