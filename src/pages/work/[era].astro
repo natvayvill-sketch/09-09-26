@@ -11,7 +11,6 @@ import {
   visibleProjects,
   groupByEra,
   slugifyEra,
-  isVintageEra,
   eraDescription,
   storybookPlates,
   chapterLinks,
@@ -43,7 +42,6 @@ export async function getStaticPaths() {
 const { era, characters } = Astro.props;
 const plates = storybookPlates(characters);
 const links = chapterLinks(characters);
-const vintage = isVintageEra(era);
 const doodles = listPieces('doodles');
 const circle = pickPiece(listPieces('circles'), 0);
 ---
@@ -93,7 +91,6 @@ const circle = pickPiece(listPieces('circles'), 0);
                 alt={plate.title}
                 caption={`Plate ${plate.numeral}`}
                 rotate={i % 2 ? 'var(--tilt-c)' : 'var(--tilt-b)'}
-                vintage={vintage}
               />
             </div>
             <div class="story">

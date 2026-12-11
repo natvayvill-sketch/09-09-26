@@ -1,7 +1,7 @@
 ---
-const { src, alt, caption, rotate = 'var(--tilt-c)', vintage = false } = Astro.props;
+const { src, alt, caption, rotate = 'var(--tilt-c)' } = Astro.props;
 ---
-<figure class={`polaroid ${vintage ? 'polaroid--vintage' : ''}`} style={`--rotate: ${rotate}`}>
+<figure class="polaroid" style={`--rotate: ${rotate}`}>
   <img src={src} alt={alt} />
   {caption && <figcaption>{caption}</figcaption>}
 </figure>
@@ -51,17 +51,6 @@ const { src, alt, caption, rotate = 'var(--tilt-c)', vintage = false } = Astro.p
     pointer-events: none;
     animation: polaroid-shine linear;
     animation-timeline: --polaroid-view;
-  }
-  /* Vintage eras get a worn, hand-torn edge instead of a clean rectangle. */
-  .polaroid--vintage {
-    clip-path: polygon(
-      0.0% 0%, 7.7% 0.9%, 15.4% 0.0%, 23.1% 0%, 30.8% 0.3%, 38.5% 0%, 46.2% 0%, 53.8% 0.7%, 61.5% 1.0%, 69.2% 0.3%,
-      76.9% 0%, 84.6% 0%, 92.3% 0%, 100.0% 0%, 100% 7.7%, 100% 15.4%, 98.9% 23.1%, 99.3% 30.8%, 100% 38.5%, 100% 46.2%,
-      100% 53.8%, 100% 61.5%, 99.0% 69.2%, 99.1% 76.9%, 98.9% 84.6%, 100% 92.3%, 99.4% 100.0%, 92.3% 99.0%, 84.6% 100%,
-      76.9% 100%, 69.2% 100%, 61.5% 100%, 53.8% 99.5%, 46.2% 99.5%, 38.5% 100%, 30.8% 99.0%, 23.1% 100%, 15.4% 100%,
-      7.7% 99.2%, 0.0% 100%, 0.6% 92.3%, 0% 84.6%, 0.2% 76.9%, 0.2% 69.2%, 0% 61.5%, 0% 53.8%, 0.8% 46.2%, 0% 38.5%,
-      0.7% 30.8%, 0% 23.1%, 1.0% 15.4%, 1.0% 7.7%
-    );
   }
   /* Picked-up-off-the-table cue when this polaroid sits inside a project
      card link. :global() is required here: Astro scopes .polaroid to this
