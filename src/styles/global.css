@@ -1,8 +1,25 @@
 @import './tokens.css';
 @import '@fontsource/caveat/700.css';
-@import '@fontsource/kalam/400.css';
-@import '@fontsource/kalam/700.css';
 @import '@fontsource/metamorphous/400.css';
+
+/* Body text: IM Fell English, an old letterpress book face. It's drawn small,
+   so size-adjust scales it up 115% to match the old body text's x-height. */
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 115%;
+  src: url('/fonts/im-fell-english-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 115%;
+  src: url('/fonts/im-fell-english-latin-400-italic.woff2') format('woff2');
+}
 
 *, *::before, *::after {
   box-sizing: border-box;
