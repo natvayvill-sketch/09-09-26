@@ -1,0 +1,30 @@
+---
+// One of Lee's hand-drawn dividers, or a plain rule until one is drawn.
+import { listPieces, pickPiece } from '../../lib/detailing.js';
+
+const { variant = 0, size = 'large' } = Astro.props;
+const piece = pickPiece(listPieces('dividers'), variant);
+---
+{piece
+  ? <img class:list={['divider', size]} src={piece} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+  : <hr class:list={['divider', 'plain', size]} />}
+
+<style>
+  .divider {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    height: auto;
+    margin: 0 auto 3rem;
+    opacity: 0.85;
+  }
+  .divider.small {
+    max-width: 18rem;
+    margin: 0 auto 4rem;
+    opacity: 0.6;
+  }
+  .plain {
+    border: none;
+    border-top: 1px solid var(--color-ink-soft);
+  }
+</style>

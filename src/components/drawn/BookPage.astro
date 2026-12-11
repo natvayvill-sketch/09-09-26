@@ -1,0 +1,43 @@
+---
+// The paper of a storybook page, with Lee's corner ornaments when drawn.
+import { listPieces, pickPiece } from '../../lib/detailing.js';
+
+const corner = pickPiece(listPieces('corners'), 0);
+const corners = ['tl', 'tr', 'br', 'bl'];
+---
+<div class="book">
+  {corner && corners.map((where) => (
+    <img class:list={['corner', where]} src={corner} alt="" aria-hidden="true" />
+  ))}
+  <slot />
+</div>
+
+<style>
+  .book {
+    position: relative;
+    background: #fbf6ea;
+    box-shadow: 0 3px 14px rgba(58, 47, 40, 0.25), inset 0 0 60px rgba(138, 90, 52, 0.12);
+    padding: 5rem 4rem 4rem;
+    margin: 2rem auto;
+    max-width: 52rem;
+  }
+  .corner {
+    position: absolute;
+    width: 4rem;
+    height: 4rem;
+    pointer-events: none;
+  }
+  .tl { top: 0.75rem; left: 0.75rem; }
+  .tr { top: 0.75rem; right: 0.75rem; transform: rotate(90deg); }
+  .br { bottom: 0.75rem; right: 0.75rem; transform: rotate(180deg); }
+  .bl { bottom: 0.75rem; left: 0.75rem; transform: rotate(270deg); }
+  @media (max-width: 40rem) {
+    .book {
+      padding: 4rem 1.25rem 3rem;
+    }
+    .corner {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+  }
+</style>

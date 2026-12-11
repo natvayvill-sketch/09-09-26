@@ -1,7 +1,13 @@
 ---
-const { rotate = 'var(--tilt-a)' } = Astro.props;
+// A strip of tape: Lee's drawn tape when there is some, else a translucent strip.
+import { listPieces, pickPiece } from '../lib/detailing.js';
+
+const { rotate = 'var(--tilt-a)', variant = 0 } = Astro.props;
+const piece = pickPiece(listPieces('tape'), variant);
 ---
-<div class="tape" style={`--rotate: ${rotate}`} aria-hidden="true"></div>
+{piece
+  ? <img class="tape drawn" src={piece} alt="" aria-hidden="true" style={`--rotate: ${rotate}`} />
+  : <div class="tape" style={`--rotate: ${rotate}`} aria-hidden="true"></div>}
 
 <style>
   .tape {
@@ -11,5 +17,12 @@ const { rotate = 'var(--tilt-a)' } = Astro.props;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
     transform: rotate(var(--rotate));
     margin: 0 auto;
+  }
+  .drawn {
+    display: block;
+    width: 7rem;
+    height: auto;
+    background: none;
+    box-shadow: none;
   }
 </style>

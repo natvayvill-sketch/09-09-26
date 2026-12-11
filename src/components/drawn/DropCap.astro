@@ -1,0 +1,34 @@
+---
+// A storybook drop cap, framed by one of Lee's drawings when there is one.
+import { listPieces, pickPiece } from '../../lib/detailing.js';
+
+const { lead } = Astro.props;
+const frame = pickPiece(listPieces('dropcap-frames'), 0);
+---
+<span class="dropcap">{frame && <img class="frame" src={frame} alt="" aria-hidden="true" />}<span class="letter">{lead}</span></span>
+
+<style>
+  .dropcap {
+    position: relative;
+    float: left;
+    width: 4.2rem;
+    height: 4.2rem;
+    margin: 0.3rem 0.7rem 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-chapter-title);
+    font-size: 2.8rem;
+    line-height: 1;
+    color: var(--color-accent-red);
+  }
+  .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .letter {
+    position: relative;
+  }
+</style>
