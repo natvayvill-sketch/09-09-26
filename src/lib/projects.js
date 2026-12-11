@@ -88,3 +88,56 @@ export function showcaseImages(characters) {
     .map((p) => p.image);
   return [...new Set(picks)];
 }
+
+const ROMAN = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+
+/** Lowercase roman numeral, for plate numbers (1–3999). */
+export function toRoman(n) {
+  let out = '';
+  for (const [value, letters] of ROMAN) {
+    while (n >= value) {
+      out += letters;
+      n -= value;
+    }
+  }
+  return out;
+}
+
+/**
+ * An era's storybook plates: every panel of every project, in the given
+ * project order then panel order, numbered straight through the chapter.
+ */
+export function storybookPlates(characters) {
+  return characters
+    .flatMap((character) =>
+      (character.data.panels ?? []).map((panel, index) => ({ character, panel, index })),
+    )
+    .map(({ character, panel, index }, n) => ({
+      anchor: `${character.id}-${index}`,
+      numeral: toRoman(n + 1),
+      title: panel.title,
+      image: panel.image,
+      caption: panel.caption,
+    }));
+}
+
+/** Every project's links, each URL once (first label kept), for the end of a chapter. */
+export function chapterLinks(characters) {
+  const byUrl = new Map();
+  for (const link of characters.flatMap((character) => character.data.links ?? [])) {
+    if (!byUrl.has(link.url)) byUrl.set(link.url, { label: link.label, url: link.url });
+  }
+  return [...byUrl.values()];
+}
+
+/**
+ * Splits a caption for a drop cap: the lead is everything up to and including
+ * the first letter or digit (so an opening quote stays with its letter).
+ * Null when there's no letter to drop.
+ */
+export function dropCapSplit(caption) {
+  const text = caption.trimStart();
+  const at = text.search(/[\p{L}\p{N}]/u);
+  if (at === -1) return null;
+  return { lead: text.slice(0, at + 1), rest: text.slice(at + 1) };
+}

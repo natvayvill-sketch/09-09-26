@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isVisible, sortByDateDesc, visibleProjects, matchesFilter, slugifyEra, groupByEra, groupByType, isVintageEra, eraDescription, showcaseImages } from './projects.js';
+import { isVisible, sortByDateDesc, visibleProjects, matchesFilter, slugifyEra, groupByEra, groupByType, isVintageEra, eraDescription, showcaseImages, toRoman, storybookPlates, chapterLinks, dropCapSplit } from './projects.js';
 
 function project(overrides = {}) {
   return {
@@ -161,5 +161,56 @@ describe('showcaseImages', () => {
 
   it('returns nothing for a map-only era', () => {
     expect(showcaseImages([withPanels('/c.webp', ['Map', '/c.webp'])])).toEqual([]);
+  });
+});
+
+describe('toRoman', () => {
+  it('writes lowercase numerals', () => {
+    expect([1, 4, 9, 14, 40, 90, 400, 1994].map(toRoman)).toEqual(['i', 'iv', 'ix', 'xiv', 'xl', 'xc', 'cd', 'mcmxciv']);
+  });
+});
+
+describe('storybookPlates', () => {
+  it('numbers every panel of every project straight through', () => {
+    const a = { id: 'a', data: { panels: [{ title: 'Map', image: '/m.webp', caption: 'x' }, { title: 'Two', image: '/t.webp', caption: 'y' }] } };
+    const b = { id: 'b', data: { panels: [{ title: 'Three', image: '/3.webp', caption: 'z' }] } };
+    const plates = storybookPlates([a, b]);
+    expect(plates.map((p) => [p.anchor, p.numeral, p.title])).toEqual([
+      ['a-0', 'i', 'Map'], ['a-1', 'ii', 'Two'], ['b-0', 'iii', 'Three'],
+    ]);
+    expect(plates[2]).toEqual({ anchor: 'b-0', numeral: 'iii', title: 'Three', image: '/3.webp', caption: 'z' });
+  });
+
+  it('returns no plates for projects without panels', () => {
+    expect(storybookPlates([{ id: 'a', data: {} }])).toEqual([]);
+  });
+});
+
+describe('chapterLinks', () => {
+  it("gathers every project's links once, keeping the first label", () => {
+    const a = { id: 'a', data: { links: [{ label: 'Video', url: 'https://x.test/v' }] } };
+    const b = { id: 'b', data: { links: [{ label: 'Same video', url: 'https://x.test/v' }, { label: 'Shop', url: 'https://x.test/s' }] } };
+    expect(chapterLinks([a, b])).toEqual([
+      { label: 'Video', url: 'https://x.test/v' },
+      { label: 'Shop', url: 'https://x.test/s' },
+    ]);
+  });
+
+  it('returns [] when no project has links', () => {
+    expect(chapterLinks([{ id: 'a', data: { links: [] } }, { id: 'b', data: {} }])).toEqual([]);
+  });
+});
+
+describe('dropCapSplit', () => {
+  it('takes the first letter, keeping opening punctuation with it', () => {
+    expect(dropCapSplit('The purest point')).toEqual({ lead: 'T', rest: 'he purest point' });
+    expect(dropCapSplit('"Asmani of Cycles"')).toEqual({ lead: '"A', rest: 'smani of Cycles"' });
+    expect(dropCapSplit('  …and then')).toEqual({ lead: '…a', rest: 'nd then' });
+  });
+
+  it('returns null for an empty or letterless caption', () => {
+    expect(dropCapSplit('')).toBeNull();
+    expect(dropCapSplit('   ')).toBeNull();
+    expect(dropCapSplit('…')).toBeNull();
   });
 });
