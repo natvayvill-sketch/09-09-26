@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { listPieces, pickPiece, KINDS, cssUrl } from './detailing.js';
+import { listPieces, pickPiece, KINDS, cssUrl, stalePieces } from './detailing.js';
 
 let root;
 
@@ -69,5 +69,28 @@ describe('cssUrl', () => {
     expect(cssUrl('/images/detailing/scribbles/scribble_1 copy.png')).toBe('url("/images/detailing/scribbles/scribble_1%20copy.png")');
     expect(cssUrl('/a/b (5).png')).toBe('url("/a/b%20(5).png")');
     expect(cssUrl('/a/"x".png')).toBe('url("/a/%22x%22.png")');
+  });
+});
+
+describe('stalePieces', () => {
+  it('finds drawings whose .webp copy is missing or older than the .png', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'stale-'));
+    const put = (kind, name, date) => {
+      mkdirSync(join(dir, kind), { recursive: true });
+      writeFileSync(join(dir, kind, name), '');
+      utimesSync(join(dir, kind, name), new Date(date), new Date(date));
+    };
+    put('doodles', 'star.webp', '2026-01-01'); // redrawn after its copy was made
+    put('doodles', 'star.png', '2026-02-01');
+    put('scribbles', 'line.png', '2026-01-01'); // copy is up to date
+    put('scribbles', 'line.webp', '2026-01-01');
+    put('dividers', 'new.png', '2026-01-01'); // no copy yet
+    writeFileSync(join(dir, 'stray.png'), ''); // not in a kind folder: ignored
+    expect(stalePieces(dir)).toEqual([join(dir, 'dividers', 'new.png'), join(dir, 'doodles', 'star.png')]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('returns [] when the detailing folder does not exist', () => {
+    expect(stalePieces(join(tmpdir(), 'no-such-detailing-folder'))).toEqual([]);
   });
 });
