@@ -2,9 +2,22 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../../layouts/PageLayout.astro';
 import Polaroid from '../../components/Polaroid.astro';
-import { visibleProjects, groupByEra, groupByType, slugifyEra, isVintageEra, eraDescription } from '../../lib/projects.js';
-
-const tilts = ['var(--tilt-a)', 'var(--tilt-b)', 'var(--tilt-c)', 'var(--tilt-d)'];
+import TapeStrip from '../../components/TapeStrip.astro';
+import BookPage from '../../components/drawn/BookPage.astro';
+import Divider from '../../components/drawn/Divider.astro';
+import Scribble from '../../components/drawn/Scribble.astro';
+import DropCap from '../../components/drawn/DropCap.astro';
+import {
+  visibleProjects,
+  groupByEra,
+  slugifyEra,
+  isVintageEra,
+  eraDescription,
+  storybookPlates,
+  chapterLinks,
+  dropCapSplit,
+} from '../../lib/projects.js';
+import { listPieces, pickPiece } from '../../lib/detailing.js';
 
 export async function getStaticPaths() {
   const allProjects = await getCollection('projects');
@@ -28,13 +41,11 @@ export async function getStaticPaths() {
 }
 
 const { era, characters } = Astro.props;
-const bodyGroups = groupByType(characters);
-const tocEntries = characters.flatMap((character) =>
-  character.data.panels.map((panel, index) => ({
-    id: `${character.id}-${index}`,
-    title: panel.title,
-  })),
-);
+const plates = storybookPlates(characters);
+const links = chapterLinks(characters);
+const vintage = isVintageEra(era);
+const doodles = listPieces('doodles');
+const circle = pickPiece(listPieces('circles'), 0);
 ---
 <PageLayout
   title={era}
@@ -43,112 +54,235 @@ const tocEntries = characters.flatMap((character) =>
   image={`/og/${slugifyEra(era)}.jpg`}
 >
   <p><a class="standalone-link" href="/work/">← Back to scrapbook</a></p>
-  <h1>{era}</h1>
 
-  <nav class="toc" aria-label="Table of contents">
-    <ul>
-      {tocEntries.map((entry) => (
-        <li><a href={`#${entry.id}`}>{entry.title}</a></li>
-      ))}
-    </ul>
-  </nav>
+  <BookPage>
+    <header class="title-page">
+      <p class="kicker">Here begins a chapter</p>
+      <h1>{era}</h1>
+      <Divider variant={0} />
+    </header>
 
-  {bodyGroups.map(({ type, characters: typeCharacters }) => (
-    <section class="type-section">
-      <h2>{type}</h2>
-      {typeCharacters.map((character) => {
-        const { title, tags, panels, tools, links } = character.data;
-        return (
-          <article class="character">
-            <h3>{title}</h3>
-            <p class="meta">{[era, tags.join(', ')].filter(Boolean).join(' · ')}</p>
-            <div class="panel-stack">
-              {panels.map((panel, index) => (
-                <div id={`${character.id}-${index}`} tabindex="-1" class="panel">
-                  {index === 0 && <p class="panel-chapter-title">{era}</p>}
-                  <Polaroid
-                    src={panel.image}
-                    alt={panel.title}
-                    caption={panel.title}
-                    rotate={tilts[index % tilts.length]}
-                    vintage={isVintageEra(era)}
-                  />
-                  <p class="panel-caption">{panel.caption}</p>
-                </div>
-              ))}
+    <nav class="contents" aria-label="Contents">
+      <h2>Contents</h2>
+      <ol class:list={{ circled: circle }} style={circle ? `--circle: url(${circle})` : undefined}>
+        {plates.map((plate) => (
+          <li>
+            <a href={`#${plate.anchor}`}>
+              <span class="entry">{plate.title}</span>
+              <span class="dots" aria-hidden="true"></span>
+              <span class="num">{plate.numeral}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+
+    <Divider variant={2} />
+
+    {plates.map((plate, i) => {
+      const split = dropCapSplit(plate.caption);
+      const doodle = i % 2 === 1 ? pickPiece(doodles, (i - 1) / 2) : null;
+      return (
+        <>
+          {i > 0 && <Divider size="small" variant={i % 3} />}
+          <section class:list={['leaf', { flip: i % 2 }]} id={plate.anchor} tabindex="-1">
+            <div class="plate">
+              <div class="plate-tape"><TapeStrip variant={i} rotate="-4deg" /></div>
+              <Polaroid
+                src={plate.image}
+                alt={plate.title}
+                caption={`Plate ${plate.numeral}`}
+                rotate={i % 2 ? 'var(--tilt-c)' : 'var(--tilt-b)'}
+                vintage={vintage}
+              />
             </div>
-            {tools.length > 0 && (
-              <p><strong>Tools:</strong> {tools.join(', ')}</p>
-            )}
-            {links.length > 0 && (
-              <ul class="links">
-                {links.map((link) => (
-                  <li><a href={link.url}>{link.label}</a></li>
-                ))}
-              </ul>
-            )}
-          </article>
-        );
-      })}
-    </section>
-  ))}
+            <div class="story">
+              <h2>{plate.title}<Scribble variant={i} /></h2>
+              {split && <p><DropCap lead={split.lead} />{split.rest}</p>}
+            </div>
+            {doodle && <img class="doodle" src={doodle} alt="" aria-hidden="true" loading="lazy" />}
+          </section>
+        </>
+      );
+    })}
+
+    {links.length > 0 && (
+      <ul class="links">
+        {links.map((link) => (
+          <li><a href={link.url}>{link.label}</a></li>
+        ))}
+      </ul>
+    )}
+
+    <p class="fin">~ here ends the chapter ~</p>
+  </BookPage>
 </PageLayout>
 
 <style>
-  .toc {
-    margin: var(--space-4) 0;
-    padding: var(--space-3);
-    background: var(--color-paper-dark);
-    border: 1px solid var(--color-ink-soft);
+  .title-page {
+    text-align: center;
+    margin-bottom: 3rem;
   }
-  .toc ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+  .kicker {
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    color: var(--color-ink-soft);
+    margin: 0;
+  }
+  .title-page h1 {
+    font-family: var(--font-chapter-title);
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    color: var(--color-ink);
+    margin: 0.25rem 0 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .contents {
+    max-width: 26rem;
+    margin: 0 auto 3rem;
+  }
+  .contents h2 {
+    font-family: var(--font-chapter-title);
+    text-align: center;
+    color: var(--color-ink);
+  }
+  .contents ol {
     list-style: none;
     padding: 0;
     margin: 0;
   }
-  .toc a {
-    display: inline-block;
-    font-family: var(--font-body);
-    background: #fff;
-    border: 1px solid var(--color-ink-soft);
-    border-radius: 999px;
-    padding: var(--space-1) var(--space-3);
+  .contents a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.35rem 0;
+    color: var(--color-ink);
+    text-decoration: none;
+    font-size: 1.05rem;
+  }
+  .contents a:hover .entry,
+  .contents a:focus-visible .entry {
+    color: var(--color-accent-red);
+  }
+  .dots {
+    flex: 1;
+    min-width: 1rem;
+    border-bottom: 2px dotted var(--color-ink-soft);
+    transform: translateY(-0.3rem);
+  }
+  .num {
+    position: relative;
+    min-width: 2ch;
+    text-align: center;
+  }
+  /* Without a drawn circle, the numeral is just underlined on hover/focus. */
+  .contents a:hover .num,
+  .contents a:focus-visible .num {
+    text-decoration: underline;
+  }
+  /* Lee's hand-drawn circle around the numeral on hover/focus. */
+  .circled a:hover .num,
+  .circled a:focus-visible .num {
     text-decoration: none;
   }
-  .type-section {
-    margin-bottom: var(--space-6);
+  .circled .num::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2.2em;
+    height: 2.2em;
+    transform: translate(-50%, -50%);
+    background: var(--color-accent-red);
+    -webkit-mask: var(--circle) center / contain no-repeat;
+    mask: var(--circle) center / contain no-repeat;
+    pointer-events: none;
+    visibility: hidden;
   }
-  .type-section h2 {
-    text-transform: capitalize;
+  .circled a:hover .num::after,
+  .circled a:focus-visible .num::after {
+    visibility: visible;
   }
-  .character {
-    margin-bottom: var(--space-5);
-  }
-  .panel-stack {
-    display: flex;
-    flex-direction: column;
+
+  .leaf {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3rem;
     align-items: center;
-    gap: var(--space-5);
-    margin: var(--space-4) 0;
+    margin-bottom: 5rem;
+    scroll-margin-top: 2rem;
   }
-  .panel {
+  .leaf:focus {
+    outline: none;
+  }
+  .leaf.flip .plate {
+    order: 2;
+  }
+  .plate {
+    position: relative;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    max-width: 32rem;
+    justify-content: center;
   }
-  .panel-chapter-title {
+  .plate-tape {
+    position: absolute;
+    top: -1.1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+  }
+  .plate :global(.polaroid img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .story h2 {
+    position: relative;
+    display: inline-block;
     font-family: var(--font-chapter-title);
-    font-size: 1.5rem;
+    font-size: 1.9rem;
     color: var(--color-stain);
-    margin: 0 0 var(--space-2);
+    padding-bottom: 0.6rem;
+    overflow-wrap: anywhere;
   }
-  .panel-caption {
-    font-family: var(--font-body);
-    margin: var(--space-4) 0 0;
+  .story p {
+    font-size: 1.1rem;
+    line-height: 1.85;
+    margin: 0;
+  }
+
+  .doodle {
+    position: absolute;
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: contain;
+    bottom: -3.5rem;
+    left: 1rem;
+    pointer-events: none;
+  }
+
+  .links {
     text-align: center;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 2rem;
+  }
+
+  .fin {
+    text-align: center;
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    color: var(--color-ink-soft);
+  }
+
+  @media (max-width: 40rem) {
+    .leaf {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+    }
+    .leaf.flip .plate {
+      order: 0;
+    }
   }
 </style>
