@@ -1,0 +1,65 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { listPieces, pickPiece, KINDS } from './detailing.js';
+
+let root;
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'detailing-'));
+  const put = (kind, name) => {
+    mkdirSync(join(root, kind), { recursive: true });
+    writeFileSync(join(root, kind, name), '');
+  };
+  put('dividers', 'divider_2.png');
+  put('dividers', 'divider_1.png');
+  put('scribbles', 'scribble_1.png');
+  put('scribbles', 'scribble_1.webp');
+  put('corners', 'corner_1.png');
+  put('corners', '.DS_Store');
+  put('corners', 'notes.txt');
+});
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('listPieces', () => {
+  it("lists a kind's drawings as site paths, sorted by name", () => {
+    expect(listPieces('dividers', root)).toEqual([
+      '/images/detailing/dividers/divider_1.png',
+      '/images/detailing/dividers/divider_2.png',
+    ]);
+  });
+
+  it('prefers the .webp copy when both exist', () => {
+    expect(listPieces('scribbles', root)).toEqual(['/images/detailing/scribbles/scribble_1.webp']);
+  });
+
+  it('ignores files that are not .png or .webp (e.g. .DS_Store)', () => {
+    expect(listPieces('corners', root)).toEqual(['/images/detailing/corners/corner_1.png']);
+  });
+
+  it('returns [] for a kind whose folder does not exist yet', () => {
+    expect(listPieces('tape', root)).toEqual([]);
+  });
+});
+
+describe('pickPiece', () => {
+  it('cycles through the variants and returns null when there are none', () => {
+    expect(pickPiece(['a', 'b'], 3)).toBe('b');
+    expect(pickPiece(['a', 'b'], 0)).toBe('a');
+    expect(pickPiece([], 0)).toBeNull();
+  });
+});
+
+describe('the real drawings', () => {
+  it('knows every kind of piece', () => {
+    expect(KINDS).toEqual(['dividers', 'scribbles', 'circles', 'tape', 'corners', 'ribbons', 'dropcap-frames', 'doodles']);
+  });
+
+  it('the real dividers, scribbles and circle are found', () => {
+    expect(listPieces('dividers').length).toBe(3);
+    expect(listPieces('scribbles').length).toBe(4);
+    expect(listPieces('circles').length).toBe(1);
+  });
+});
