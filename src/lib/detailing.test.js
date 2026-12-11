@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { listPieces, pickPiece, KINDS } from './detailing.js';
+import { listPieces, pickPiece, KINDS, cssUrl } from './detailing.js';
 
 let root;
 
@@ -61,5 +61,13 @@ describe('the real drawings', () => {
     expect(listPieces('dividers').length).toBe(3);
     expect(listPieces('scribbles').length).toBe(4);
     expect(listPieces('circles').length).toBe(1);
+  });
+});
+
+describe('cssUrl', () => {
+  it('quotes and encodes a path so odd file names still work in CSS', () => {
+    expect(cssUrl('/images/detailing/scribbles/scribble_1 copy.png')).toBe('url("/images/detailing/scribbles/scribble_1%20copy.png")');
+    expect(cssUrl('/a/b (5).png')).toBe('url("/a/b%20(5).png")');
+    expect(cssUrl('/a/"x".png')).toBe('url("/a/%22x%22.png")');
   });
 });

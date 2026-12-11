@@ -2,13 +2,13 @@
 // A hand-drawn underline. Place it inside a `position: relative` heading.
 // The drawing is black crayon used as a mask, so it takes any colour:
 // set --scribble-color on a parent (defaults to the stain colour).
-import { listPieces, pickPiece } from '../../lib/detailing.js';
+import { listPieces, pickPiece, cssUrl } from '../../lib/detailing.js';
 
 const { variant = 0 } = Astro.props;
 const piece = pickPiece(listPieces('scribbles'), variant);
 ---
 {piece
-  ? <span class="scribble" style={`--piece: url(${piece})`} aria-hidden="true"></span>
+  ? <span class="scribble" style={`--piece: ${cssUrl(piece)}`} aria-hidden="true"></span>
   : <span class="scribble plain" aria-hidden="true"></span>}
 
 <style>

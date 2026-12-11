@@ -17,7 +17,7 @@ import {
   chapterLinks,
   dropCapSplit,
 } from '../../lib/projects.js';
-import { listPieces, pickPiece } from '../../lib/detailing.js';
+import { listPieces, pickPiece, cssUrl } from '../../lib/detailing.js';
 
 export async function getStaticPaths() {
   const allProjects = await getCollection('projects');
@@ -64,7 +64,7 @@ const circle = pickPiece(listPieces('circles'), 0);
 
     <nav class="contents" aria-label="Contents">
       <h2>Contents</h2>
-      <ol class:list={{ circled: circle }} style={circle ? `--circle: url(${circle})` : undefined}>
+      <ol class:list={{ circled: circle }} style={circle ? `--circle: ${cssUrl(circle)}` : undefined}>
         {plates.map((plate) => (
           <li>
             <a href={`#${plate.anchor}`}>
@@ -98,7 +98,15 @@ const circle = pickPiece(listPieces('circles'), 0);
             </div>
             <div class="story">
               <h2>{plate.title}<Scribble variant={i} /></h2>
-              {split && <p><DropCap lead={split.lead} />{split.rest}</p>}
+              {split ? (
+                <p>
+                  {/* Screen readers get the caption whole; the split drop cap is visual only. */}
+                  <span aria-hidden="true"><DropCap lead={split.lead} />{split.rest}</span>
+                  <span class="visually-hidden">{plate.caption.trim()}</span>
+                </p>
+              ) : (
+                plate.caption.trim() && <p>{plate.caption.trim()}</p>
+              )}
             </div>
             {doodle && <img class="doodle" src={doodle} alt="" aria-hidden="true" loading="lazy" />}
           </section>

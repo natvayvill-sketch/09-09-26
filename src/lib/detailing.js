@@ -36,3 +36,8 @@ export function listPieces(kind, root = 'public/images/detailing') {
 export function pickPiece(list, index) {
   return list.length ? list[index % list.length] : null;
 }
+
+/** A piece's path as a CSS url(), quoted and encoded so names with spaces or brackets still work. */
+export function cssUrl(path) {
+  return `url(${JSON.stringify(encodeURI(path))})`;
+}

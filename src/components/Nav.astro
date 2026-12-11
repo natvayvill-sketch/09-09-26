@@ -2,7 +2,7 @@
 // The menu: bookmark ribbons hanging from the top of the page.
 import Scribble from './drawn/Scribble.astro';
 import { currentNavHref } from '../lib/nav.js';
-import { listPieces, pickPiece } from '../lib/detailing.js';
+import { listPieces, pickPiece, cssUrl } from '../lib/detailing.js';
 
 const links = [
   { href: '/', label: 'Home' },
@@ -12,11 +12,11 @@ const links = [
   { href: '/contact/', label: 'Contact' },
 ];
 const current = currentNavHref(Astro.url.pathname, links.map((link) => link.href));
-// Lee's drawn ribbon shape, when there is one, replaces the cut-out notch.
+// Lee's drawn ribbon, when there is one, is traced over each ribbon as an outline.
 const ribbon = pickPiece(listPieces('ribbons'), 0);
 ---
 <nav class="nav" aria-label="Primary">
-  <ul class:list={{ drawn: ribbon }} style={ribbon ? `--ribbon: url(${ribbon})` : undefined}>
+  <ul class:list={{ drawn: ribbon }} style={ribbon ? `--ribbon: ${cssUrl(ribbon)}` : undefined}>
     {links.map((link) => (
       <li>
         <a href={link.href} aria-current={current === link.href ? 'page' : undefined}>
@@ -56,10 +56,20 @@ const ribbon = pickPiece(listPieces('ribbons'), 0);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
     transition: transform 0.15s ease;
   }
-  .drawn a {
-    clip-path: none;
+  /* Lee's ribbon is line art, so it's drawn over the solid ribbon as a crayon
+     outline; masking the whole link with it would erase the fill and label. */
+  .nav a {
+    position: relative;
+  }
+  .drawn a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-ink);
+    opacity: 0.7;
     -webkit-mask: var(--ribbon) center / 100% 100% no-repeat;
     mask: var(--ribbon) center / 100% 100% no-repeat;
+    pointer-events: none;
   }
   .nav a[aria-current="page"] {
     padding-bottom: 2.4rem;
