@@ -80,15 +80,20 @@ const ribbon = pickPiece(listPieces('ribbons'), 0);
   .label {
     position: relative;
   }
+  /* Ribbon labels are set tight, so drop the underline clear of the letters. */
+  .label :global(.scribble) {
+    bottom: -0.85rem;
+  }
   @media (max-width: 40rem) {
     .nav ul {
-      gap: 0.25rem;
-      padding: 0 var(--space-2);
+      gap: 0.2rem;
+      padding: 0 0.5rem;
     }
+    /* Sized so all five ribbons fit on one row at 320px. */
     .nav a {
-      min-width: 3.4rem;
-      max-width: 5.5rem;
-      padding: 0.5rem 0.4rem 1.2rem;
+      min-width: 3.2rem;
+      max-width: 4.6rem;
+      padding: 0.5rem 0.3rem 1.2rem;
       font-size: 1rem;
       white-space: normal;
     }

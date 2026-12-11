@@ -33,8 +33,8 @@ const tags = [...new Set(projects.flatMap((project) => project.data.tags))].sort
 
   <p class="empty-state" hidden>No pages match those filters yet.</p>
 
-  {eras.map((era) => (
-    <Chapter era={era}>
+  {eras.map((era, i) => (
+    <Chapter era={era} index={i}>
       {projects
         .filter((project) => project.data.era === era)
         .map((project) => <ProjectCard project={project} swapLabels />)}
